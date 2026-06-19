@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INSIGHTS — AI Observability</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Inter",system-ui,sans-serif;
+  background:#0a0e1a;
+  color:#e2e8f0;
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+}
+header{
+  flex-shrink:0;
+  background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%);
+  border-bottom:1px solid #1e293b;
+  padding:0 1.5rem;
+}
+.header-inner{
+  max-width:1600px;
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:56px;
+  gap:1rem;
+  flex-wrap:wrap;
+  padding:0.5rem 0;
+}
+.logo{
+  display:flex;
+  align-items:center;
+  gap:0.65rem;
+  font-size:1.1rem;
+  font-weight:700;
+  color:#e2e8f0;
+}
+.logo-icon{
+  width:32px;
+  height:32px;
+  background:linear-gradient(135deg,#6366f1,#22d3ee);
+  border-radius:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:1rem;
+}
+.subtitle{font-size:0.72rem;font-weight:500;color:#64748b;letter-spacing:0.04em}
+.health-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#10b981;
+  animation:pulse 2.2s ease-in-out infinite;
+  flex-shrink:0;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+nav{display:flex;gap:0.25rem;flex-wrap:wrap;align-items:center}
+.tab-btn{
+  padding:0.45rem 1rem;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:0.8rem;
+  font-weight:600;
+  background:transparent;
+  color:#94a3b8;
+  font-family:inherit;
+  transition:background 0.15s,color 0.15s;
+  white-space:nowrap;
+}
+.tab-btn:hover{background:#1e293b;color:#e2e8f0}
+.tab-btn.active{
+  background:linear-gradient(135deg,rgba(99,102,241,0.45),rgba(139,92,246,0.35));
+  color:#fff;
+  box-shadow:0 1px 4px rgba(99,102,241,0.25);
+}
+#lastUpdated{font-size:0.72rem;color:#64748b;white-space:nowrap}
+.hub-wrap{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  background:#06090f;
+}
+#view-frame{
+  border:0;
+  width:100%;
+  flex:1;
+  min-height:0;
+  display:block;
+  background:#06090f;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon" aria-hidden="true">◆</div>
+      <div>
+        <div>INSIGHTS</div>
+        <div class="subtitle">Metrics · Quality · Attribution</div>
+      </div>
+      <div class="health-dot" id="healthDot" title="API health"></div>
+    </div>
+    <nav aria-label="Pillar views">
+      <button type="button" class="tab-btn active" data-href="ai-metrics-collector.html" onclick="showPillar(this)">Usage metrics</button>
+      <button type="button" class="tab-btn" data-href="ai-quality-evaluator.html" onclick="showPillar(this)">Quality (G-Eval)</button>
+      <button type="button" class="tab-btn" data-href="ai-code-attribution.html" onclick="showPillar(this)">Code attribution</button>
+    </nav>
+    <div id="lastUpdated">—</div>
+  </div>
+</header>
+<div class="hub-wrap" role="main">
+  <iframe
+    id="view-frame"
+    title="INSIGHTS pillar"
+    src="/views/ai-metrics-collector.html"
+  ></iframe>
+</div>
+<script>
+function showPillar(btn) {
+  var name = btn.getAttribute('data-href');
+  document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  document.getElementById('view-frame').src = '/views/' + name;
+}
+async function checkHealth() {
+  var dot = document.getElementById('healthDot');
+  var stamp = document.getElementById('lastUpdated');
+  try {
+    var r = await fetch('/api/health', { cache: 'no-store' });
+    var d = r.ok ? await r.json() : null;
+    if (dot) dot.style.background = d && d.status === 'ok' ? '#10b981' : '#ef4444';
+    if (stamp) stamp.textContent = d ? 'API · ' + (d.timestamp || '').replace('T', ' ').slice(0, 19) : '—';
+  } catch (e) {
+    if (dot) dot.style.background = '#ef4444';
+    if (stamp) stamp.textContent = 'API unreachable';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>

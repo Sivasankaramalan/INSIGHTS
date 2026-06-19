@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# INSIGHTS — pre-commit git hook
+# Installed by: bash INSIGHTS/attribution/hooks/install_hooks.sh
+#
+# Runs AUTOMATICALLY on every `git commit`.
+# Captures what is currently staged and writes to .insights/ai-logs/<date>/<session>.json
+# so the pre-push hook can classify AI vs human lines later.
+#
+# This hook is SILENT on success and NEVER blocks a commit.
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo '.')"
+
+# Auto-locate INSIGHTS from the symlink source
+HOOK_REAL="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+INSIGHTS_ATTRIBUTION_DIR="$(dirname "$(dirname "$HOOK_REAL")")"
+INTERCEPTOR="${INSIGHTS_ATTRIBUTION_DIR}/interceptor/log_ai_changes.py"
+
+PYTHON="$(command -v python3 2>/dev/null || command -v python 2>/dev/null)"
+
+if [ -z "$PYTHON" ] || [ ! -f "$INTERCEPTOR" ]; then
+  exit 0
+fi
+
+AGENT="${AI_AGENT:-copilot}"
+MODEL="${AI_MODEL:-Claude Sonnet 4.6}"
+
+COMMIT_MSG=""
+if [ -f "${REPO_ROOT}/.git/COMMIT_EDITMSG" ]; then
+  COMMIT_MSG="$(head -1 "${REPO_ROOT}/.git/COMMIT_EDITMSG" 2>/dev/null || echo '')"
+fi
+
+INSIGHTS_REPO_ROOT="$REPO_ROOT" \
+"$PYTHON" "$INTERCEPTOR" \
+  --staged-only \
+  --agent "$AGENT" \
+  --model "$MODEL" \
+  --notes "${COMMIT_MSG:-auto-captured by pre-commit hook}" \
+  2>/dev/null || true
+
+exit 0

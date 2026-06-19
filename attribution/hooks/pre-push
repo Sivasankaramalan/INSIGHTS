@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# INSIGHTS — pre-push git hook
+# Installed by: bash INSIGHTS/attribution/hooks/install_hooks.sh
+#
+# Runs BEFORE a git push completes.
+# Calls commit_analyzer.py --pre-push to compare .ai-logs/ against what's being pushed.
+# Prints attribution summary to terminal. Never blocks the push (always exits 0).
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo '.')"
+
+HOOK_REAL="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+INSIGHTS_ATTRIBUTION_DIR="$(dirname "$(dirname "$HOOK_REAL")")"
+ANALYZER="${INSIGHTS_ATTRIBUTION_DIR}/analyzer/commit_analyzer.py"
+
+if ! command -v python3 &>/dev/null && ! command -v python &>/dev/null; then
+  echo "[insights:attribution] Python not found — skipping attribution analysis."
+  exit 0
+fi
+
+PYTHON="$(command -v python3 || command -v python)"
+
+if [ ! -f "$ANALYZER" ]; then
+  echo "[insights:attribution] commit_analyzer.py not found — skipping."
+  exit 0
+fi
+
+echo ""
+echo "┌─ INSIGHTS AI Code Attribution ────────────────────────────────────┐"
+echo "│  Analyzing AI vs human contribution before push...                │"
+echo "└────────────────────────────────────────────────────────────────────┘"
+
+INSIGHTS_REPO_ROOT="$REPO_ROOT" \
+"$PYTHON" "$ANALYZER" --pre-push 2>&1 || true
+
+exit 0

@@ -1,0 +1,5 @@
+# Paste into the HOST repository .gitignore (not INSIGHTS) if you still have old local-only logs.
+# The contract is: committable JSON under .insights/ (see INSIGHTS/attribution/ORG_WIDE.md).
+#
+# Legacy: ignore the old default path; keep it out of commits while migrating to .insights/ai-logs
+.ai-logs/

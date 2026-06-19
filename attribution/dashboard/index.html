@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Code Attribution</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:            #080d18;
+    --bg-card:       #0d1525;
+    --bg-elevated:   #111c2e;
+    --border:        #1e2d45;
+    --text:          #e2e8f0;
+    --text-2:        #94a3b8;
+    --text-3:        #475569;
+    --cyan:          #06b6d4;
+    --cyan-bright:   #67e8f9;
+    --emerald:       #10b981;
+    --emerald-bright:#34d399;
+    --indigo:        #6366f1;
+    --indigo-bright: #818cf8;
+    --violet:        #8b5cf6;
+    --violet-bright: #a78bfa;
+    --rose:          #f43f5e;
+    --rose-bright:   #fb7185;
+    --amber:         #f59e0b;
+    --amber-bright:  #fcd34d;
+    --radius:        14px;
+    --radius-sm:     10px;
+    --ai-color:      #6366f1;
+    --hybrid-color:  #8b5cf6;
+    --human-color:   #0d9488;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; line-height: 1.5;
+  }
+
+  /* ── Glow bg ── */
+  body::before {
+    content: ''; position: fixed; top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 900px; height: 500px;
+    background: radial-gradient(ellipse at 30% 40%, rgba(99,102,241,0.07) 0%, transparent 55%),
+                radial-gradient(ellipse at 70% 60%, rgba(139,92,246,0.05) 0%, transparent 55%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: rgba(8,13,24,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px; height: 58px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo {
+    font-size: 1.15rem; font-weight: 800; letter-spacing: -0.04em;
+    background: linear-gradient(120deg, #67e8f9 0%, #818cf8 40%, #a78bfa 70%, #fb7185 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .header-sub { font-size: 0.78rem; color: var(--text-3); }
+  .header-divider { width: 1px; height: 20px; background: var(--border); }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 20px; padding: 4px 10px; font-size: 0.72rem;
+    font-weight: 600; color: var(--emerald-bright); text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--emerald-bright); animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+  .refresh-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-3);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px; display: flex; align-items: center; gap: 7px;
+  }
+
+  /* ── Layout ── */
+  main {
+    max-width: 1200px; margin: 0 auto;
+    padding: 28px 24px 50px; display: flex; flex-direction: column; gap: 24px;
+    position: relative; z-index: 1;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; position: relative; overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px;
+  }
+  .card-icon {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-elevated);
+  }
+  .card-icon.indigo { background: rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.25); color: var(--indigo-bright); }
+  .card-icon.violet { background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.25); color: var(--violet-bright); }
+  .card-icon.emerald { background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.22); color: var(--emerald-bright); }
+  .card-icon.cyan { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.22); color: var(--cyan-bright); }
+  .card-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+  .card-sub   { font-size: 0.78rem; color: var(--text-3); margin-top: 2px; }
+
+  /* ── Hero tiles ── */
+  .tiles-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  }
+  .tile {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tile-label { font-size: 0.72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .tile-value { font-size: 2rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1.1; }
+  .tile-sub   { font-size: 0.75rem; color: var(--text-2); }
+
+  /* ── Chart row ── */
+  .chart-row { display: flex; gap: 20px; align-items: flex-start; }
+  .chart-half { flex: 1; min-width: 0; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── Attribution bar ── */
+  .attr-bar-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .attr-bar-row { display: flex; align-items: center; gap: 12px; }
+  .attr-bar-label {
+    width: 200px; flex-shrink: 0;
+    font-size: 0.78rem; color: var(--text-2); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; font-family: 'JetBrains Mono', monospace;
+  }
+  .attr-bar-track {
+    flex: 1; height: 14px; border-radius: 7px;
+    background: var(--bg-elevated); overflow: hidden;
+    display: flex;
+  }
+  .attr-bar-ai     { background: var(--ai-color);     height: 100%; transition: width 0.5s ease; }
+  .attr-bar-hybrid { background: var(--hybrid-color); height: 100%; transition: width 0.5s ease; }
+  .attr-bar-human  { background: var(--human-color);  height: 100%; transition: width 0.5s ease; }
+  .attr-bar-pct { width: 46px; flex-shrink: 0; text-align: right;
+    font-family: 'JetBrains Mono'; font-size: 0.78rem; font-weight: 700; }
+
+  /* ── Legend ── */
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 0.8rem; color: var(--text-2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ── Author cards grid ── */
+  .author-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 14px; }
+  .author-card {
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 18px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .author-name  { font-size: 0.88rem; font-weight: 700; }
+  .author-email { font-size: 0.72rem; color: var(--text-3); font-family: 'JetBrains Mono'; }
+  .author-pct   { font-size: 2rem; font-weight: 800; font-family: 'JetBrains Mono'; }
+  .author-sub   { font-size: 0.75rem; color: var(--text-2); }
+  .author-bar   { height: 5px; border-radius: 3px; background: var(--bg-card); overflow: hidden; margin-top: 4px; }
+  .author-bar-fill { height: 100%; border-radius: 3px; background: var(--ai-color); transition: width 0.5s; }
+
+  /* ── Data table ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .data-table th {
+    text-align: left; font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-3); padding: 0 12px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(30,45,69,0.5); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(99,102,241,0.03); }
+
+  /* ── Commit log row ── */
+  .commit-sha {
+    font-family: 'JetBrains Mono'; font-size: 0.78rem;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 5px; padding: 2px 7px; color: var(--text-2);
+  }
+  .mode-tag {
+    font-size: 0.68rem; padding: 2px 8px; border-radius: 10px;
+    border: 1px solid; text-transform: capitalize; white-space: nowrap;
+  }
+
+  /* ── AI% badge ── */
+  .ai-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 8px; font-family: 'JetBrains Mono';
+    font-size: 0.78rem; font-weight: 700;
+  }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 64px 24px; color: var(--text-3); }
+  .empty-icon {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 14px; color: var(--indigo-bright);
+  }
+  .empty-title { font-size: 1.05rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+  .empty-sub   { font-size: 0.85rem; max-width: 480px; margin: 0 auto; line-height: 1.6; }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 28px;
+    font-size: 0.78rem; color: var(--text-3); border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .tiles-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-row  { flex-direction: column; }
+  }
+  @media (max-width: 600px) {
+    .tiles-grid { grid-template-columns: 1fr 1fr; }
+    .attr-bar-label { width: 120px; font-size: 0.7rem; }
+    .header { padding: 0 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="live-badge"><span class="live-dot"></span>Live</div>
+    <div class="header-divider"></div>
+    <span class="header-logo">AI Code Attribution</span>
+    <div class="header-divider"></div>
+    <span class="header-sub">AI-generated vs human-written code · per commit · per developer</span>
+  </div>
+  <div class="refresh-pill" id="refresh-timer">↻ Auto-refresh in 30s</div>
+</header>
+
+<main id="app">
+  <div class="empty">
+    <div class="empty-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+    <div class="empty-title">Loading attribution data…</div>
+  </div>
+</main>
+
+<footer>
+  AI Code Attribution &nbsp;·&nbsp;
+  <a href="/api/attribution">Attribution JSON</a>
+  &nbsp;·&nbsp;
+  <a href="http://localhost:9091" target="_blank">Usage Metrics Dashboard</a>
+  &nbsp;·&nbsp;
+  ANYMUS Shift Left QA Pipeline
+</footer>
+
+<script>
+'use strict';
+
+// ── Icons ────────────────────────────────────────────────────────────────────
+const IC = {
+  git:      `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>`,
+  users:    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  code:     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  trending: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`,
+  file:     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>`,
+  activity: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+  cpu:      `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>`,
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function pct(v) { return (v ?? 0).toFixed(1) + '%'; }
+function aiColor(p) {
+  if (p >= 60) return 'var(--indigo-bright)';
+  if (p >= 30) return 'var(--violet-bright)';
+  return 'var(--emerald-bright)';
+}
+function aiBg(p) {
+  if (p >= 60) return 'rgba(99,102,241,0.12)';
+  if (p >= 30) return 'rgba(139,92,246,0.12)';
+  return 'rgba(16,185,129,0.10)';
+}
+function modeTagStyle(mode) {
+  const styles = {
+    'pre-push':        'background:rgba(6,182,212,0.1);border-color:rgba(6,182,212,0.3);color:#67e8f9',
+    'pre-push-no-logs':'background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.3);color:#fcd34d',
+    'ci':              'background:rgba(99,102,241,0.1);border-color:rgba(99,102,241,0.3);color:#818cf8',
+    'ci-confirmed':    'background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.3);color:#34d399',
+    'ci-heuristic':    'background:rgba(244,63,94,0.1);border-color:rgba(244,63,94,0.3);color:#fb7185',
+  };
+  return styles[mode] || styles['ci'];
+}
+
+// ── Chart instances ──────────────────────────────────────────────────────────
+let donutInstance  = null;
+let trendInstance  = null;
+
+// ── Render: Hero tiles ───────────────────────────────────────────────────────
+function renderHero(s) {
+  if (!s || !s.total_commits) return '';
+  const aiPct = s.overall_ai_pct;
+  return `
+    <div class="tiles-grid">
+      <div class="tile">
+        <div class="tile-label">AI-Written Lines</div>
+        <div class="tile-value" style="color:var(--indigo-bright)">${(s.total_ai_lines + s.total_hybrid_lines).toLocaleString()}</div>
+        <div class="tile-sub">of ${(s.total_lines || 0).toLocaleString()} total committed lines</div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">Overall AI %</div>
+        <div class="tile-value" style="color:${aiColor(aiPct)}">${pct(aiPct)}</div>
+        <div class="tile-sub">AI + hybrid contribution</div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">Commits Tracked</div>
+        <div class="tile-value" style="color:var(--cyan-bright)">${s.total_commits}</div>
+        <div class="tile-sub">with attribution data</div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">AI Discarded</div>
+        <div class="tile-value" style="color:#fb7185">${(s.total_ai_discarded || 0).toLocaleString()}</div>
+        <div class="tile-sub">suggested but never committed · acceptance: ${pct(s.ai_acceptance_rate || 0)}</div>
+      </div>
+    </div>`;
+}
+
+// ── Render: Fate of AI Suggestions ──────────────────────────────────────────
+function renderFate(s) {
+  if (!s || !s.total_commits) return '';
+  const committed  = s.total_ai_lines    || 0;
+  const modified   = s.total_hybrid_lines || 0;
+  const discarded  = s.total_ai_discarded || 0;
+  const aiDel      = s.total_ai_deleted   || 0;
+  const humDel     = s.total_human_deleted || 0;
+  const suggested  = committed + modified + discarded;
+  const acceptance = s.ai_acceptance_rate != null ? s.ai_acceptance_rate : (suggested > 0 ? ((committed / suggested) * 100).toFixed(1) : '—');
+
+  const barTotal  = suggested || 1;
+  const wCommit   = (committed / barTotal * 100).toFixed(1);
+  const wModify   = (modified  / barTotal * 100).toFixed(1);
+  const wDiscard  = (discarded / barTotal * 100).toFixed(1);
+
+  const fateBar = suggested > 0 ? `
+    <div style="display:flex;border-radius:6px;overflow:hidden;height:20px;width:100%;margin:12px 0">
+      <div title="AI Committed: ${committed}" style="width:${wCommit}%;background:#6366f1;transition:width .4s"></div>
+      <div title="AI Modified: ${modified}"   style="width:${wModify}%;background:#8b5cf6;transition:width .4s"></div>
+      <div title="AI Discarded: ${discarded}" style="width:${wDiscard}%;background:#fb7185;transition:width .4s"></div>
+    </div>
+    <div class="legend" style="margin-top:6px">
+      <div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Committed (${committed.toLocaleString()})</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div>Modified by dev (${modified.toLocaleString()})</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#fb7185"></div>Discarded (${discarded.toLocaleString()})</div>
+    </div>` : '<div style="color:var(--text-3);font-size:.82rem">No AI log data yet — run the interceptor before committing to track suggestion fate.</div>';
+
+  const acColor = suggested > 0 && (committed / suggested) >= 0.5 ? 'var(--emerald-bright)' : '#fb7185';
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background:rgba(251,113,133,0.12);color:#fb7185">${IC.activity}</div>
+        <div>
+          <div class="card-title">Fate of AI Suggestions</div>
+          <div class="card-sub">What happened to every line AI generated — committed verbatim, modified by a developer, or discarded entirely</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start">
+        <div>
+          <div style="font-size:.78rem;color:var(--text-3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Suggestion Fate</div>
+          ${fateBar}
+          ${suggested > 0 ? `<div style="font-size:.82rem;color:var(--text-2);margin-top:10px">Acceptance rate: <strong style="color:${acColor}">${acceptance}%</strong> of AI-suggested lines actually committed</div>` : ''}
+        </div>
+        <div>
+          <div style="font-size:.78rem;color:var(--text-3);margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em">Line Deletions</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#6366f1;flex-shrink:0"></div>
+              <div style="flex:1;font-size:.83rem;color:var(--text-2)">AI-written lines removed</div>
+              <div style="font-family:'JetBrains Mono';font-size:.82rem;color:#6366f1">${aiDel.toLocaleString()}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#0d9488;flex-shrink:0"></div>
+              <div style="flex:1;font-size:.83rem;color:var(--text-2)">Human-written lines removed</div>
+              <div style="font-family:'JetBrains Mono';font-size:.82rem;color:#0d9488">${humDel.toLocaleString()}</div>
+            </div>
+            <div style="margin-top:4px;padding:10px;background:var(--bg-elevated);border-radius:6px;font-size:.76rem;color:var(--text-3);line-height:1.6">
+              <strong style="color:var(--text-2)">Tag legend</strong><br>
+              <span style="color:#6366f1">AI Committed</span> — exact verbatim match &nbsp;·&nbsp;
+              <span style="color:#8b5cf6">AI Modified</span> — dev tweaked before commit &nbsp;·&nbsp;
+              <span style="color:#fb7185">AI Discarded</span> — suggested, never committed &nbsp;·&nbsp;
+              <span style="color:#0d9488">Human Added</span> — no AI log match
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── Render: AI vs Human donut + author grid ──────────────────────────────────
+function renderOverview(s, authors) {
+  if (!s || !s.total_commits) return '';
+  const donutId = 'donut_' + Date.now();
+
+  const authorCards = (authors || []).sort((a, b) => b.ai_pct - a.ai_pct).map(a => {
+    const color = aiColor(a.ai_pct);
+    return `
+      <div class="author-card">
+        <div class="author-name">${esc(a.name)}</div>
+        <div class="author-email">${esc(a.email)}</div>
+        <div class="author-pct" style="color:${color}">${pct(a.ai_pct)}</div>
+        <div class="author-sub">AI contribution · ${a.commits} commit${a.commits !== 1 ? 's' : ''}</div>
+        <div class="author-bar"><div class="author-bar-fill" style="width:${a.ai_pct}%;background:${color}"></div></div>
+        <div style="font-size:.72rem;color:var(--text-3);margin-top:4px;font-family:'JetBrains Mono'">
+          AI: ${a.ai_lines + a.hybrid_lines} &nbsp;·&nbsp; Human: ${a.human_lines}
+        </div>
+      </div>`;
+  }).join('');
+
+  requestAnimationFrame(() => {
+    const ctx = document.getElementById(donutId);
+    if (!ctx) return;
+    if (donutInstance) donutInstance.destroy();
+    const aiLines    = s.total_ai_lines + Math.floor(s.total_hybrid_lines * 0.5);
+    const humanLines = s.total_human_lines + Math.ceil(s.total_hybrid_lines * 0.5);
+    donutInstance = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['AI-Generated', 'Human-Written'],
+        datasets: [{
+          data: [aiLines, humanLines],
+          backgroundColor: ['rgba(99,102,241,0.8)', 'rgba(13,148,136,0.7)'],
+          borderColor:     ['#6366f1', '#0d9488'],
+          borderWidth: 2, hoverOffset: 8,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '65%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0d1525', borderColor: '#1e2d45', borderWidth: 1,
+            titleColor: '#e2e8f0', bodyColor: '#94a3b8',
+            titleFont: { family: 'Inter', size: 12 },
+            bodyFont: { family: 'JetBrains Mono', size: 11 },
+            padding: 10, cornerRadius: 8,
+            callbacks: { label: c => ` ${c.label}: ${c.parsed.toLocaleString()} lines` },
+          },
+        },
+      },
+    });
+  });
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon indigo">${IC.cpu}</div>
+        <div>
+          <div class="card-title">AI vs Human — Code Contribution</div>
+          <div class="card-sub">Breakdown of committed lines by origin across all tracked commits</div>
+        </div>
+      </div>
+      <div class="chart-row">
+        <div style="flex-shrink:0;width:200px">
+          <div class="chart-wrap" style="height:200px"><canvas id="${donutId}"></canvas></div>
+          <div class="legend" style="margin-top:14px;justify-content:center">
+            <div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>AI-Generated</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#0d9488"></div>Human-Written</div>
+          </div>
+        </div>
+        <div style="flex:1">
+          <div class="author-grid">${authorCards || '<div style="color:var(--text-3);font-size:.85rem;padding:12px">No author data yet</div>'}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── Render: Top files attribution bars ──────────────────────────────────────
+function renderTopFiles(topFiles) {
+  if (!topFiles || !topFiles.length) return '';
+  const maxLines = Math.max(...topFiles.map(f => f.ai_lines + f.hybrid_lines + f.human_lines), 1);
+
+  const rows = topFiles.slice(0, 15).map(f => {
+    const total   = f.ai_lines + f.hybrid_lines + f.human_lines;
+    const aiW     = total ? (f.ai_lines     / total * 100) : 0;
+    const hybW    = total ? (f.hybrid_lines / total * 100) : 0;
+    const humanW  = total ? (f.human_lines  / total * 100) : 0;
+    const color   = aiColor(f.ai_pct);
+    const shortPath = f.path.split('/').slice(-2).join('/');
+    return `
+      <div class="attr-bar-row">
+        <div class="attr-bar-label" title="${esc(f.path)}">${esc(shortPath)}</div>
+        <div class="attr-bar-track">
+          <div class="attr-bar-ai"     style="width:${aiW}%"></div>
+          <div class="attr-bar-hybrid" style="width:${hybW}%"></div>
+          <div class="attr-bar-human"  style="width:${humanW}%"></div>
+        </div>
+        <div class="attr-bar-pct" style="color:${color}">${pct(f.ai_pct)}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon violet">${IC.file}</div>
+        <div>
+          <div class="card-title">Per-File Attribution</div>
+          <div class="card-sub">Top files by AI lines committed — sorted by AI contribution</div>
+        </div>
+        <div class="legend" style="margin-left:auto">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--ai-color)"></div>AI</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--hybrid-color)"></div>Hybrid</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--human-color)"></div>Human</div>
+        </div>
+      </div>
+      <div class="attr-bar-wrap">${rows}</div>
+    </div>`;
+}
+
+// ── Render: Trend chart ──────────────────────────────────────────────────────
+function renderTrend(trend) {
+  if (!trend || !trend.length) return '';
+  const trendId = 'trend_' + Date.now();
+
+  requestAnimationFrame(() => {
+    const ctx = document.getElementById(trendId);
+    if (!ctx) return;
+    if (trendInstance) trendInstance.destroy();
+    trendInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: trend.map(t => t.date),
+        datasets: [
+          {
+            label: 'AI Lines',
+            data: trend.map(t => t.ai_lines),
+            borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.08)',
+            borderWidth: 2, fill: true, tension: 0.4,
+            pointBackgroundColor: '#6366f1', pointRadius: 4, pointHoverRadius: 6,
+          },
+          {
+            label: 'Human Lines',
+            data: trend.map(t => t.human_lines),
+            borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.06)',
+            borderWidth: 2, fill: true, tension: 0.4,
+            pointBackgroundColor: '#0d9488', pointRadius: 4, pointHoverRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: {
+            grid: { color: '#1e2d4533' },
+            ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 10 } },
+          },
+          y: {
+            grid: { color: '#1e2d4533' },
+            ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 10 } },
+          },
+        },
+        plugins: {
+          legend: {
+            labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } },
+          },
+          tooltip: {
+            backgroundColor: '#0d1525', borderColor: '#1e2d45', borderWidth: 1,
+            titleColor: '#e2e8f0', bodyColor: '#94a3b8',
+            titleFont: { family: 'Inter', size: 12 },
+            bodyFont: { family: 'JetBrains Mono', size: 11 },
+            padding: 10, cornerRadius: 8,
+          },
+        },
+      },
+    });
+  });
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon cyan">${IC.trending}</div>
+        <div>
+          <div class="card-title">Attribution Trend</div>
+          <div class="card-sub">AI vs human lines committed per day</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="${trendId}"></canvas></div>
+    </div>`;
+}
+
+// ── Render: Commit log table ─────────────────────────────────────────────────
+function renderCommitLog(records) {
+  if (!records || !records.length) return '';
+
+  const rows = records.slice(0, 20).map(r => {
+    const s   = r.summary || {};
+    const aiP = s.overall_ai_pct || 0;
+    const color = aiColor(aiP);
+    const bg    = aiBg(aiP);
+    const date  = (r.timestamp || '').slice(0, 10);
+    return `
+      <tr>
+        <td><span class="commit-sha">${esc(r.commit_sha || '—')}</span></td>
+        <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)">
+          ${esc(r.commit_message || '—')}
+        </td>
+        <td style="color:var(--text-2)">${esc(r.author?.name || '—')}</td>
+        <td style="font-family:'JetBrains Mono';font-size:.78rem">${esc(r.branch || '—')}</td>
+        <td>
+          <span class="ai-badge" style="background:${bg};color:${color}">
+            ${IC.cpu} ${pct(aiP)} AI
+          </span>
+        </td>
+        <td style="font-family:'JetBrains Mono';font-size:.75rem">
+          <span style="color:#6366f1" title="AI Committed">${(s.ai_committed||s.ai_lines||0)}</span>
+          <span style="color:#8b5cf6" title="AI Modified"> +${(s.ai_modified||s.hybrid_lines||0)}</span>
+          <span style="color:#fb7185" title="AI Discarded"> -${(s.ai_discarded||0)}</span>
+        </td>
+        <td>
+          <span class="mode-tag" style="${modeTagStyle(r.analysis_mode)}">${esc(r.analysis_mode || 'unknown')}</span>
+        </td>
+        <td style="color:var(--text-3);font-size:.75rem">${esc(date)}</td>
+      </tr>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon emerald">${IC.git}</div>
+        <div>
+          <div class="card-title">Commit Attribution Log</div>
+          <div class="card-sub">Every tracked commit with AI vs human breakdown</div>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr>
+            <th>SHA</th><th>Message</th><th>Author</th>
+            <th>Branch</th><th>AI %</th><th>Lines</th><th>Mode</th><th>Date</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;font-size:.75rem;color:var(--text-3)">
+        <strong style="color:var(--text-2)">Mode legend:</strong>
+        &nbsp;pre-push = logged via IDE hook &nbsp;·&nbsp;
+        ci = CI pipeline &nbsp;·&nbsp;
+        ci-heuristic = no AI log (fallback) &nbsp;·&nbsp;
+        ci-confirmed = hook + CI match
+      </div>
+    </div>`;
+}
+
+// ── Render: Empty state ──────────────────────────────────────────────────────
+function renderEmpty() {
+  return `
+    <div class="empty">
+      <div class="empty-icon">${IC.code}</div>
+      <div class="empty-title">No attribution data yet</div>
+      <div class="empty-sub">
+        <strong>Step 1:</strong> After any AI code session, run:<br>
+        <code style="background:var(--bg-elevated);padding:2px 8px;border-radius:4px;font-size:.8rem;color:var(--indigo-bright)">
+          python ai-code-attribution/interceptor/log_ai_changes.py --agent copilot
+        </code><br><br>
+        <strong>Step 2:</strong> Install the git hook:<br>
+        <code style="background:var(--bg-elevated);padding:2px 8px;border-radius:4px;font-size:.8rem;color:var(--cyan-bright)">
+          bash ai-code-attribution/hooks/install_hooks.sh
+        </code><br><br>
+        Attribution data will appear here after your first commit.
+      </div>
+    </div>`;
+}
+
+// ── Auto-refresh timer ───────────────────────────────────────────────────────
+let countdown = 30;
+function updateTimer() {
+  const el = document.getElementById('refresh-timer');
+  if (el) el.textContent = `↻ Auto-refresh in ${countdown}s`;
+  if (--countdown <= 0) { countdown = 30; loadAndRender(); }
+}
+setInterval(updateTimer, 1000);
+
+// ── Load & render ────────────────────────────────────────────────────────────
+async function loadAndRender() {
+  let data;
+  try {
+    const res = await fetch('/api/attribution?t=' + Date.now());
+    data = await res.json();
+  } catch (e) {
+    document.getElementById('app').innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">${IC.activity}</div>
+        <div class="empty-title">Could not load attribution data</div>
+        <div class="empty-sub">${esc(e.message)}</div>
+      </div>`;
+    return;
+  }
+
+  const app = document.getElementById('app');
+  const s   = data.summary || {};
+
+  if (!s.total_commits) {
+    app.innerHTML = renderEmpty();
+    return;
+  }
+
+  app.innerHTML = [
+    renderHero(s),
+    renderFate(s),
+    renderOverview(s, data.by_author),
+    renderTopFiles(data.top_files),
+    renderTrend(data.trend),
+    renderCommitLog(data.records),
+  ].join('');
+}
+
+loadAndRender();
+</script>
+</body>
+</html>

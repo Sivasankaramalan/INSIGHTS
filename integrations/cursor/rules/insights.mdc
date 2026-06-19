@@ -1,0 +1,54 @@
+---
+description: INSIGHTS AI observability adaptor rules for Cursor
+globs: ["**/*.py", "**/*.js", "**/*.ts", "**/*.md"]
+alwaysApply: true
+---
+
+# INSIGHTS — Cursor Rules
+
+## What INSIGHTS Does
+INSIGHTS is an AI observability adaptor providing 3 dashboards:
+- **Attribution** (port 9090): AI vs human code lines per commit
+- **Metrics** (port 9090): Token usage, time saved, cost efficiency  
+- **Quality** (port 9090): LLM quality benchmarks (April 2026)
+
+## Your Role as Cursor
+
+### After Every Code Generation Session
+Post to the metrics ingest API:
+```bash
+curl -X POST http://localhost:9090/api/metrics/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "coding",
+    "ai_actual_mins": 8,
+    "complexity_tier": "medium",
+    "tokens_consumed": {"total_tokens": 45000, "model": "claude-sonnet-4-6"},
+    "notes": "Generated unit tests for auth module"
+  }'
+```
+
+### Attribution — Automatic
+Set env var: `AI_AGENT=cursor`
+Install hooks once: `bash INSIGHTS/attribution/hooks/install_hooks.sh`
+
+### Quality Evaluation
+```bash
+python INSIGHTS/quality/evaluator.py --metric code_generation --input-file <generated-file>
+```
+
+## Environment
+```bash
+AI_AGENT=cursor
+AI_MODEL="claude-sonnet-4-6"
+INSIGHTS_PROJECT_NAME=YourProject
+```
+
+## Files to NEVER modify
+- `INSIGHTS/quality/metrics/*.py` — benchmark-calibrated for April 2026
+- `INSIGHTS/attribution/analyzer/*.py` — git analysis engine
+- `.ai-logs/` — managed by git hooks, never commit
+
+## Dashboard
+Start: `python INSIGHTS/dashboard/serve.py --open`
+URL: http://localhost:9090

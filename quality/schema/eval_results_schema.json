@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DeepEval Quality Evaluation Results",
+  "description": "Schema for eval_results_<date>.json files produced by the AI Quality Evaluator agent",
+  "type": "object",
+  "required": ["eval_metadata", "evaluations"],
+  "properties": {
+    "eval_metadata": {
+      "type": "object",
+      "required": ["eval_date", "judge_model", "project"],
+      "properties": {
+        "eval_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "eval_time": { "type": "string", "pattern": "^\\d{2}:\\d{2}:\\d{2}$" },
+        "judge_model": { "type": "string", "description": "LLM used as judge (e.g. claude-sonnet-4-20250514)" },
+        "project": { "type": "string", "default": "ANYMUS" },
+        "pipeline_run_id": { "type": "string", "description": "Session ID of the pipeline run being evaluated" },
+        "deepeval_version": { "type": "string" },
+        "threshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 }
+      }
+    },
+    "evaluations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["metric_name", "agent_name", "score", "passed"],
+        "properties": {
+          "metric_name": {
+            "type": "string",
+            "enum": [
+              "requirement_quality",
+              "story_quality",
+              "test_case_quality",
+              "automation_quality",
+              "review_quality"
+            ]
+          },
+          "agent_name": {
+            "type": "string",
+            "enum": [
+              "requirement-analyst",
+              "user-story-creator",
+              "test-case-designer",
+              "test-automation-engineer",
+              "code-reviewer"
+            ]
+          },
+          "input_file": { "type": "string", "description": "Path to the agent output file evaluated" },
+          "input_id": { "type": "string", "description": "Story key or test case ID evaluated" },
+          "score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "passed": { "type": "boolean" },
+          "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "reason": { "type": "string", "description": "LLM judge reasoning for the score" },
+          "criteria_scores": {
+            "type": "object",
+            "description": "Per-criterion breakdown scores",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "total_evaluations": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "average_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "by_agent": {
+          "type": "object",
+          "description": "Average score per agent",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "score": { "type": "number" },
+              "passed": { "type": "integer" },
+              "total": { "type": "integer" }
+            }
+          }
+        },
+        "by_metric": {
+          "type": "object",
+          "description": "Average score per metric",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    }
+  }
+}

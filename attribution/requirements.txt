@@ -1,0 +1,6 @@
+# AI Code Attribution — requirements
+# No external dependencies for the core system (stdlib only).
+# All scripts run with Python 3.11 standard library.
+#
+# Optional: install gitpython for richer git integration
+# gitpython>=3.1.40

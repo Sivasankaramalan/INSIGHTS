@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Quality Evaluator — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #06090f;
+    --bg-card:     #0a0f1a;
+    --bg-elevated: #101827;
+    --bg-input:    #0a0e1880;
+    --border:      #1a2338;
+    --border-hi:   #243050;
+
+    --text:     #e2e8f0;
+    --text-2:   #94a3b8;
+    --text-3:   #475569;
+
+    --cyan:          #06b6d4;
+    --cyan-bright:   #22d3ee;
+    --cyan-glow:     #67e8f9;
+    --teal:          #14b8a6;
+    --teal-bright:   #2dd4bf;
+    --violet:        #8b5cf6;
+    --violet-bright: #a78bfa;
+    --indigo:        #6366f1;
+    --indigo-bright: #818cf8;
+    --amber:         #f59e0b;
+    --amber-bright:  #fbbf24;
+    --rose:          #f43f5e;
+    --rose-bright:   #fb7185;
+    --emerald:       #10b981;
+    --emerald-bright:#34d399;
+    --sky:           #0ea5e9;
+    --sky-bright:    #38bdf8;
+
+    --pass:         #10b981;
+    --pass-bright:  #34d399;
+    --pass-bg:      rgba(16,185,129,0.08);
+    --pass-border:  rgba(16,185,129,0.25);
+
+    --radius:    14px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.5), 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  html { font-size: 15px; }
+
+  body {
+    background:
+      radial-gradient(ellipse 60% 50% at 10% 0%, rgba(6,182,212,0.05) 0%, transparent 50%),
+      radial-gradient(ellipse 50% 40% at 90% 100%, rgba(139,92,246,0.04) 0%, transparent 50%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Top accent bar ──────────────────────────────────────────── */
+  .top-bar {
+    position: fixed; top: 0; left: 0;
+    height: 3px; width: 100%;
+    background: linear-gradient(90deg,
+      #06b6d4 0%, #6366f1 25%, #8b5cf6 50%,
+      #f43f5e 75%, #f59e0b 100%);
+    background-size: 200% auto;
+    animation: bar-shift 6s linear infinite;
+    z-index: 200;
+  }
+  @keyframes bar-shift {
+    from { background-position: 0% center; }
+    to   { background-position: 200% center; }
+  }
+
+  /* ── Header ──────────────────────────────────────────────────── */
+  .header {
+    background: rgba(10,15,26,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo {
+    font-size: 1.2rem; font-weight: 800;
+    letter-spacing: -0.04em;
+    background: linear-gradient(120deg, #67e8f9 0%, #818cf8 40%, #a78bfa 70%, #fb7185 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-divider { width: 1px; height: 22px; background: var(--border-hi); }
+  .header-sub {
+    font-size: 12px; color: var(--text-3);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.02em;
+  }
+  .live-badge {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--pass-bg); border: 1px solid var(--pass-border);
+    border-radius: 20px; padding: 4px 12px;
+    font-size: 11px; font-weight: 600;
+    color: var(--pass-bright); letter-spacing: 0.04em;
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--pass-bright);
+    box-shadow: 0 0 6px var(--pass-bright);
+    animation: pulse-dot 2.2s ease infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+  .refresh-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; color: var(--text-3);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+
+
+  /* ── Layout ──────────────────────────────────────────────────── */
+  main {
+    max-width: 1200px; margin: 0 auto;
+    padding: 28px 24px 50px;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  #app { display: flex; flex-direction: column; gap: 24px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(99,102,241,0.3), transparent);
+  }
+  .card-header {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 20px;
+  }
+  .card-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; flex-shrink: 0;
+  }
+  .card-icon.cyan   { background: linear-gradient(135deg, #06b6d4, #0ea5e9); box-shadow: 0 0 16px rgba(6,182,212,0.35); }
+  .card-icon.violet { background: linear-gradient(135deg, #8b5cf6, #6366f1); box-shadow: 0 0 16px rgba(139,92,246,0.35); }
+  .card-icon.amber  { background: linear-gradient(135deg, #f59e0b, #f43f5e); box-shadow: 0 0 16px rgba(245,158,11,0.35); }
+  .card-icon.teal   { background: linear-gradient(135deg, #14b8a6, #10b981); box-shadow: 0 0 16px rgba(20,184,166,0.35); }
+  .card-icon.rose   { background: linear-gradient(135deg, #f43f5e, #e11d48); box-shadow: 0 0 16px rgba(244,63,94,0.35); }
+  .card-title { font-size: 1.05rem; font-weight: 700; }
+  .card-sub { font-size: 0.78rem; color: var(--text-2); margin-top: 2px; }
+  }
+
+  /* ── Chart containers ──────────────────────────────────────────── */
+  .chart-wrap { position: relative; width: 100%; }
+  .chart-wrap canvas { width: 100% !important; }
+  .chart-row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .chart-row > div { flex: 1; min-width: 300px; }
+  .chart-half { flex: 1; min-width: 280px; }
+
+  /* ── Table ───────────────────────────────────────────────────── */
+  .data-table {
+    width: 100%; border-collapse: collapse; font-size: 0.82rem;
+  }
+  .data-table th {
+    text-align: left; padding: 10px 14px;
+    font-weight: 600; font-size: 0.72rem;
+    color: var(--text-3); text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    color: var(--text-2);
+  }
+  .data-table tr:hover td { background: rgba(99,102,241,0.03); }
+  .data-table .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+
+  /* ── Section titles ──────────────────────────────────────────── */
+  /* ── Quality Scores (DeepEval) ───────────────────────────────── */
+  .quality-overall {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .quality-hero {
+    background: linear-gradient(140deg, #0a0f1a 0%, #140d22 50%, #101827 100%);
+    border-color: rgba(139,92,246,0.18);
+    position: relative;
+  }
+  .quality-hero::after {
+    content: ''; position: absolute; top: -60px; right: -60px;
+    width: 350px; height: 350px;
+    background: radial-gradient(circle, rgba(139,92,246,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .quality-hero-inner { display: flex; gap: 28px; justify-content: space-between; flex-wrap: wrap; align-items: center; }
+  .quality-hero-left { flex: 1; min-width: 280px; }
+  .quality-hero-score {
+    font-size: 3.5rem; font-weight: 800; line-height: 1;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -0.03em;
+  }
+  .quality-hero-label {
+    font-size: 0.75rem; color: var(--text-3); text-transform: uppercase;
+    letter-spacing: 0.06em; margin-bottom: 8px;
+  }
+  .quality-hero-sub {
+    font-size: 0.88rem; color: var(--text-2); margin-top: 8px; line-height: 1.5;
+  }
+  .quality-hero-tags { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .quality-hero-tag {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px;
+    font-size: 0.78rem; color: var(--text-2);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .quality-hero-tag .val { color: var(--text); font-weight: 600; }
+  .quality-agent-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .quality-agent-card {
+    padding: 20px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    display: flex; flex-direction: column; gap: 8px;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .quality-agent-card:hover { transform: translateY(-1px); }
+  .quality-agent-header { display: flex; align-items: center; justify-content: space-between; }
+  .quality-agent-name {
+    font-size: .82rem; color: var(--text-2); text-transform: capitalize; font-weight: 600;
+  }
+  .quality-agent-score {
+    font-size: 2rem; font-weight: 800; font-family: 'JetBrains Mono';
+  }
+  .quality-agent-detail {
+    font-size: .75rem; color: var(--text-3);
+  }
+  .quality-agent-bar {
+    height: 5px; border-radius: 3px; background: var(--bg-card); margin-top: 4px; overflow: hidden;
+  }
+  .quality-agent-bar-fill {
+    height: 100%; border-radius: 3px; transition: width 0.5s ease;
+  }
+  .quality-metric-chips {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .quality-metric-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    font-size: .82rem;
+    flex: 1; min-width: 180px;
+  }
+  .quality-metric-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .quality-metric-name {
+    color: var(--text-2); text-transform: capitalize; flex: 1;
+  }
+  .quality-metric-score {
+    font-family: 'JetBrains Mono'; font-weight: 700; font-size: 0.9rem;
+  }
+  .quality-metric-tag {
+    font-size: .72rem; padding: 2px 8px; border-radius: 10px;
+    background: rgba(139,92,246,0.1); color: var(--violet-bright);
+    border: 1px solid rgba(139,92,246,0.2); text-transform: capitalize;
+  }
+  .quality-reason {
+    font-size: .78rem; color: var(--text-3); max-width: 450px; line-height: 1.5;
+  }
+  .quality-empty {
+    text-align: center; padding: 60px 24px;
+    color: var(--text-3);
+  }
+  .quality-empty-icon {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 14px; color: var(--violet-bright);
+  }
+
+  /* ── Empty state ─────────────────────────────────────────────── */
+  .empty { text-align: center; padding: 80px 24px; }
+  .empty-icon {
+    width: 60px; height: 60px; border-radius: 16px;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 16px; color: var(--text-3);
+  }
+  .empty-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; }
+  .empty-sub { font-size: 0.85rem; color: var(--text-3); }
+  .empty-sub code {
+    background: var(--bg-elevated); padding: 2px 6px; border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--text-2);
+  }
+  /* ── Footer ──────────────────────────────────────────────────── */
+  footer {
+    text-align: center; padding: 20px;
+    font-size: 0.75rem; color: var(--text-3);
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ── Responsive ──────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    main { padding: 16px 12px 32px; }
+    .header { padding: 0 14px; flex-wrap: wrap; height: auto; gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+    .header-left { flex-wrap: wrap; }
+    .quality-hero-inner { flex-direction: column; }
+    .quality-agent-grid { grid-template-columns: 1fr; }
+    .quality-metric-chips { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar"></div>
+
+<header class="header">
+  <div class="header-left">
+    <div class="live-badge">
+      <span class="live-dot"></span>
+      Live
+    </div>
+    <div class="header-divider"></div>
+    <span class="header-logo">AI Quality Evaluator</span>
+    <div class="header-divider"></div>
+    <span class="header-sub">DeepEval · G-Eval</span>
+  </div>
+  <div class="header-right">
+    <div class="refresh-pill" id="refresh-timer">
+      ↻ Auto-refresh in 30s
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="app">
+    <div class="empty">
+      <div class="empty-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="empty-title">Loading evaluations…</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  AI Quality Evaluator &nbsp;·&nbsp;
+  <a href="/api/evals">Quality JSON</a>
+  &nbsp;·&nbsp;
+  <a href="ai-metrics-collector.html">AI Metrics Collector</a>
+  &nbsp;·&nbsp;
+  <a href="ai-code-attribution.html">Code Attribution</a>
+</footer>
+
+<script>
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+
+// ── SVG Icons ─────────────────────────────────────────────────────────────────
+const SZ = (sz) => `width="${sz}" height="${sz}"`;
+const SVG = (d, sz = 16, sw = 2) =>
+  `<svg ${SZ(sz)} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+const IC = {
+  barChart:  SVG(`<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>`, 16),
+  trending:  SVG(`<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>`, 16),
+  zap:       SVG(`<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`, 16),
+  clock:     SVG(`<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>`, 14),
+  cpu:       SVG(`<rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>`, 16),
+  dollar:    SVG(`<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>`, 16),
+  layers:    SVG(`<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>`, 16),
+  code:      SVG(`<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>`, 16),
+  users:     SVG(`<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`, 16),
+  gitBranch: SVG(`<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>`, 16),
+  activity:  SVG(`<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`, 16),
+  target:    SVG(`<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>`, 16),
+  file:      SVG(`<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>`, 16),
+  alertCircle: SVG(`<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>`, 16),
+  shield:      SVG(`<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>`, 16),
+
+
+// ── Render: Quality Scores Page (DeepEval) ────────────────────────────────────
+let qualityRadarInstance = null;
+
+function _qScoreColor(score) { return score >= 0.8 ? 'var(--emerald-bright)' : score >= 0.5 ? 'var(--amber-bright)' : 'var(--rose-bright)'; }
+function _qScoreBg(score) { return score >= 0.8 ? 'var(--pass-bg)' : score >= 0.5 ? 'rgba(245,158,11,0.08)' : 'rgba(244,63,94,0.08)'; }
+function _qScoreBorder(score) { return score >= 0.8 ? 'var(--pass-border)' : score >= 0.5 ? 'rgba(245,158,11,0.25)' : 'rgba(244,63,94,0.25)'; }
+function _qDot(score) { return score >= 0.8 ? '🟢' : score >= 0.5 ? '🟡' : '🔴'; }
+
+function renderQualityPage(evalData) {
+  if (!evalData || !evalData.summary) {
+    return `
+      <div class="quality-empty">
+        <div class="quality-empty-icon">${IC.shield}</div>
+        <div style="font-size:1.05rem;font-weight:600;color:var(--text);margin-bottom:6px">No quality evaluations yet</div>
+        <div style="font-size:.85rem;max-width:400px;margin:0 auto;line-height:1.6">
+          Run <code style="background:var(--bg-elevated);padding:2px 6px;border-radius:4px;font-size:.8rem;color:var(--violet-bright)">python ai-quality-evaluator/evaluator.py --all</code>
+          to score agent outputs with DeepEval G-Eval.
+        </div>
+      </div>`;
+  }
+
+  const s = evalData.summary;
+  const meta = evalData.eval_metadata || {};
+  const evals = evalData.evaluations || [];
+  const threshold = meta.threshold || 0.7;
+  const radarId = 'qualityRadar_' + Date.now();
+
+  // ── 1. Hero card ────────────────────────
+  const avgPct = (s.average_score * 100).toFixed(0);
+  const heroHtml = `
+    <div class="card quality-hero">
+      <div class="quality-hero-inner">
+        <div class="quality-hero-left">
+          <div class="quality-hero-label">DeepEval — LLM-as-a-Judge</div>
+          <div class="quality-hero-score" style="color:${_qScoreColor(s.average_score)}">${avgPct}%</div>
+          <div class="quality-hero-sub">
+            Average quality score across ${s.total_evaluations} evaluations
+          </div>
+          <div class="quality-hero-tags">
+            <div class="quality-hero-tag">${IC.shield} Passed &nbsp;<span class="val" style="color:var(--emerald-bright)">${s.passed}</span></div>
+            <div class="quality-hero-tag">${IC.alertCircle} Failed &nbsp;<span class="val" style="color:var(--rose-bright)">${s.failed}</span></div>
+            <div class="quality-hero-tag">${IC.target} Threshold &nbsp;<span class="val">${(threshold * 100).toFixed(0)}%</span></div>
+            <div class="quality-hero-tag">${IC.cpu} Judge &nbsp;<span class="val">${esc(meta.judge_model || 'N/A')}</span></div>
+          </div>
+        </div>
+        <div style="flex-shrink:0;text-align:center;min-width:200px">
+          <div style="width:200px;height:200px;margin:0 auto">
+            <canvas id="${radarId}"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  // ── 2. Agent score cards grid ────────────────────────
+  const agentCards = Object.entries(s.by_agent || {}).sort((a, b) => b[1].score - a[1].score).map(([name, data]) => {
+    const sc = data.score;
+    const pct = (sc * 100).toFixed(0);
+    const agentIcons = {
+      'user-story-creator': IC.file,
+      'test-case-designer': IC.target,
+      'test-automation-engineer': IC.code,
+      'requirement-analyst': IC.layers,
+      'code-reviewer': IC.users,
+    };
+    const icon = agentIcons[name] || IC.cpu;
+    return `
+      <div class="quality-agent-card" style="border-color:${_qScoreBorder(sc)}">
+        <div class="quality-agent-header">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:28px;height:28px;border-radius:8px;background:${_qScoreBg(sc)};border:1px solid ${_qScoreBorder(sc)};display:flex;align-items:center;justify-content:center;color:${_qScoreColor(sc)}">${icon}</div>
+            <div class="quality-agent-name">${esc(name.replace(/-/g, ' '))}</div>
+          </div>
+          <div class="quality-agent-score" style="color:${_qScoreColor(sc)}">${pct}%</div>
+        </div>
+        <div class="quality-agent-detail">
+          ${_qDot(sc)} ${data.passed}/${data.total} evaluations passed
+        </div>
+        <div class="quality-agent-bar">
+          <div class="quality-agent-bar-fill" style="width:${pct}%;background:${_qScoreColor(sc)}"></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const agentGridHtml = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon violet">${IC.users}</div>
+        <div>
+          <div class="card-title">Agent Quality Breakdown</div>
+          <div class="card-sub">Individual agent output scores — higher is better</div>
+        </div>
+      </div>
+      <div class="quality-agent-grid">${agentCards}</div>
+    </div>`;
+
+  // ── 3. Metric chips card ────────────────────────
+  const metricChips = Object.entries(s.by_metric || {}).map(([name, score]) => {
+    const pct = (score * 100).toFixed(0);
+    return `
+      <div class="quality-metric-chip" style="border-color:${_qScoreBorder(score)}">
+        <span class="quality-metric-dot" style="background:${_qScoreColor(score)}"></span>
+        <span class="quality-metric-name">${esc(name.replace(/_/g, ' '))}</span>
+        <span class="quality-metric-score" style="color:${_qScoreColor(score)}">${pct}%</span>
+      </div>`;
+  }).join('');
+
+  const metricHtml = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background:linear-gradient(135deg,var(--violet),var(--indigo));border-color:var(--violet)">${IC.barChart}</div>
+        <div>
+          <div class="card-title">Metric Scores</div>
+          <div class="card-sub">G-Eval custom criteria scores by category</div>
+        </div>
+      </div>
+      <div class="quality-metric-chips">${metricChips}</div>
+    </div>`;
+
+  // ── 4. Evaluations detail table ────────────────────────
+  let tableHtml = '';
+  if (evals.length > 0) {
+    const rows = evals.map(ev => {
+      const sc = ev.score;
+      const pct = (sc * 100).toFixed(0);
+      return `
+        <tr>
+          <td style="text-align:center">${_qDot(sc)}</td>
+          <td><code style="font-size:.8rem;color:var(--text)">${esc(ev.input_id)}</code></td>
+          <td><span class="quality-metric-tag">${esc(ev.metric_name.replace(/_/g, ' '))}</span></td>
+          <td><code style="font-size:.8rem;color:var(--text)">${esc(ev.agent_name.replace(/-/g, ' '))}</code></td>
+          <td style="color:${_qScoreColor(sc)};font-family:'JetBrains Mono';font-weight:700">${pct}%</td>
+          <td class="quality-reason">${esc(ev.reason || '—')}</td>
+        </tr>`;
+    }).join('');
+
+    tableHtml = `
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon cyan">${IC.file}</div>
+          <div>
+            <div class="card-title">Evaluation Details</div>
+            <div class="card-sub">Individual item scores with LLM judge reasoning</div>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table">
+            <thead><tr>
+              <th style="width:36px"></th>
+              <th>Item</th>
+              <th>Metric</th>
+              <th>Agent</th>
+              <th>Score</th>
+              <th>Reason</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  // ── 5. Metadata footer card ────────────────────────
+  const metaHtml = `
+    <div class="card" style="padding:16px 24px">
+      <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:.78rem;color:var(--text-3);font-family:'JetBrains Mono',monospace">
+        <span>Date: <strong style="color:var(--text-2)">${esc(meta.eval_date || '—')}</strong></span>
+        <span>Time: <strong style="color:var(--text-2)">${esc(meta.eval_time || '—')}</strong></span>
+        <span>DeepEval: <strong style="color:var(--text-2)">v${esc(meta.deepeval_version || '—')}</strong></span>
+        <span>Project: <strong style="color:var(--text-2)">${esc(meta.project || '—')}</strong></span>
+      </div>
+    </div>`;
+
+  // Draw radar chart (deferred)
+  requestAnimationFrame(() => {
+    const ctx = document.getElementById(radarId);
+    if (!ctx) return;
+    if (qualityRadarInstance) qualityRadarInstance.destroy();
+
+    const metricLabels = Object.keys(s.by_metric || {}).map(m => {
+      const parts = m.replace(/_/g, ' ').split(' ');
+      return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+    });
+    const metricValues = Object.values(s.by_metric || {}).map(v => v * 100);
+    const thresholdLine = metricLabels.map(() => threshold * 100);
+
+    qualityRadarInstance = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: metricLabels,
+        datasets: [
+          {
+            label: 'Score',
+            data: metricValues,
+            backgroundColor: 'rgba(139, 92, 246, 0.15)',
+            borderColor: '#a78bfa',
+            borderWidth: 2,
+            pointBackgroundColor: '#a78bfa',
+            pointBorderColor: '#a78bfa',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+          },
+          {
+            label: 'Threshold',
+            data: thresholdLine,
+            backgroundColor: 'transparent',
+            borderColor: 'rgba(244, 63, 94, 0.5)',
+            borderWidth: 1,
+            borderDash: [5, 5],
+            pointRadius: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          r: {
+            beginAtZero: true,
+            max: 100,
+            ticks: {
+              stepSize: 20,
+              color: '#475569',
+              backdropColor: 'transparent',
+              font: { family: 'JetBrains Mono', size: 9 },
+            },
+            grid: { color: '#1a233822' },
+            angleLines: { color: '#1a233822' },
+            pointLabels: {
+              color: '#94a3b8',
+              font: { family: 'Inter', size: 10, weight: '500' },
+            },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#101827',
+            borderColor: '#243050',
+            borderWidth: 1,
+            titleColor: '#e2e8f0',
+            bodyColor: '#94a3b8',
+            titleFont: { family: 'Inter', size: 12 },
+            bodyFont: { family: 'JetBrains Mono', size: 11 },
+            padding: 10,
+            cornerRadius: 8,
+            callbacks: {
+              label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.r.toFixed(1)}%`
+            },
+          },
+        },
+      },
+    });
+  });
+
+  return [heroHtml, agentGridHtml, metricHtml, tableHtml, metaHtml].join('');
+}
+
+// ── Data fetch & render ───────────────────────────────────────
+async function loadAndRender() {
+  let evalData;
+  try {
+    const res = await fetch('/api/evals?t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    evalData = await res.json();
+  } catch (e) {
+    const app = document.getElementById('app');
+    if (app) {
+      app.innerHTML = '<div class="empty">' +
+        '<div class="empty-icon" style="border-color:var(--rose)">' + IC.alertCircle + '</div>' +
+        '<div class="empty-title">Could not load evaluations</div>' +
+        '<div class="empty-sub">' + esc(e.message) + '</div></div>';
+    }
+    return;
+  }
+  document.getElementById('app').innerHTML = renderQualityPage(evalData);
+}
+
+let countdown = 30;
+function tick() {
+  const el = document.getElementById('refresh-timer');
+  if (el) el.textContent = '↻ Refresh in ' + countdown + 's';
+  countdown--;
+  if (countdown < 0) { countdown = 30; loadAndRender(); }
+}
+
+loadAndRender();
+setInterval(tick, 1000);
+</script>
+
+</body>
+</html>

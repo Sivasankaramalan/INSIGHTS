@@ -1,0 +1,32 @@
+# Python / pip
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# INSIGHTS runtime data (committed as sample data, ignore new writes if preferred)
+# attribution/data/*.json
+# metrics/data/*.json
+# quality/results/*.json
+
+# Host repo: legacy path only (.insights/ is the committable contract; see attribution/ORG_WIDE.md)
+../.ai-logs/
+# Session JSON may include line content; remove this line to commit org-wide logs
+.insights/ai-logs/
+
+# Dashboard server: last ingest timestamps (local SLO / health)
+dashboard/ingest_state.json
+
+# Local env
+.env
+.env.insights
+.env.local
+
+# IDE
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,39 @@
+# Composite Action: stage .insights/ and forward to commit_analyzer (or log_ai_changes)
+name: "INSIGHTS attribution v2 (stage & analyze)"
+description: >
+  Stages the host repository .insights/ tree for commit, and/or runs the built-in
+  commit_analyzer. Expects INSIGHTS/ at the path given by insights_path.
+
+branding:
+  icon: "bar-chart-2"
+  color: "blue"
+
+inputs:
+  insights_path:
+    description: "Path to the INSIGHTS package directory (contains attribution/)"
+    required: false
+    default: "INSIGHTS"
+  run_command:
+    description: "subcommand for attribution/agent/run.py: stage | analyze (with args)"
+    required: true
+    default: "stage"
+  run_args:
+    description: "Space-free extra args, e.g. for analyze use -- --ci (pass via workflow run step if complex)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run INSIGHTS attribution agent
+      shell: bash
+      run: |
+        set -euo pipefail
+        IP="${{ inputs.insights_path }}"
+        CMD="${{ inputs.run_command }}"
+        ARG="${{ inputs.run_args }}"
+        if [ -n "$ARG" ]; then
+          python "$GITHUB_WORKSPACE/$IP/attribution/agent/run.py" $CMD $ARG
+        else
+          python "$GITHUB_WORKSPACE/$IP/attribution/agent/run.py" $CMD
+        fi

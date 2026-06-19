@@ -1,0 +1,142 @@
+name: INSIGHTS — AI Code Attribution
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  attribution:
+    name: Analyze AI vs Human Code
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (with history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run attribution analyzer (CI mode)
+        id: attribution
+        run: |
+          python INSIGHTS/attribution/analyzer/commit_analyzer.py --ci \
+            --base HEAD~1 --head HEAD
+        env:
+          INSIGHTS_BASE_DIR: ${{ github.workspace }}/INSIGHTS
+          INSIGHTS_REPO_ROOT: ${{ github.workspace }}
+          INSIGHTS_ATTRIBUTION_RECORDS_DIR: ${{ github.workspace }}/.insights/attribution/records
+          AI_AGENT: ${{ env.AI_AGENT || 'ci' }}
+        continue-on-error: true
+
+      - name: Print attribution summary
+        if: always()
+        run: |
+          python INSIGHTS/attribution/analyzer/commit_analyzer.py --report \
+            2>/dev/null || echo "[insights] No attribution report yet."
+        env:
+          INSIGHTS_BASE_DIR: ${{ github.workspace }}/INSIGHTS
+          INSIGHTS_REPO_ROOT: ${{ github.workspace }}
+          INSIGHTS_ATTRIBUTION_RECORDS_DIR: ${{ github.workspace }}/.insights/attribution/records
+        continue-on-error: true
+
+      - name: Write CI contract summary (artifact + job summary)
+        if: always()
+        run: python INSIGHTS/integrations/scripts/insights_ci_contract.py
+        env:
+          INSIGHTS_BASE_DIR: ${{ github.workspace }}/INSIGHTS
+          INSIGHTS_REPO_ROOT: ${{ github.workspace }}
+          INSIGHTS_ATTRIBUTION_RECORDS_DIR: ${{ github.workspace }}/.insights/attribution/records
+
+      - name: Upload attribution data
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: insights-attribution-report
+          path: |
+            INSIGHTS/attribution/data
+            .insights/attribution/records
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Ingest to INSIGHTS dashboard (optional)
+        if: "${{ secrets.INSIGHTS_DASHBOARD_URL != '' }}"
+        env:
+          INSIGHTS_DASHBOARD_URL: ${{ secrets.INSIGHTS_DASHBOARD_URL }}
+        run: |
+          A=$(ls -t .insights/attribution/records/attribution_*.json 2>/dev/null | head -1)
+          B=$(ls -t INSIGHTS/attribution/data/attribution_*.json 2>/dev/null | head -1)
+          LATEST="${A:-$B}"
+          if [ -n "$LATEST" ]; then
+            curl -s -X POST "${INSIGHTS_DASHBOARD_URL}/api/attribution/ingest" \
+              -H "Content-Type: application/json" \
+              -d @"$LATEST" \
+              --fail-with-body || echo "[insights] Dashboard POST failed — continuing."
+          fi
+        continue-on-error: true
+
+      - name: Ingest metrics to INSIGHTS dashboard (optional)
+        if: "${{ secrets.INSIGHTS_DASHBOARD_URL != '' }}"
+        env:
+          INSIGHTS_DASHBOARD_URL: ${{ secrets.INSIGHTS_DASHBOARD_URL }}
+        run: |
+          curl -s -X POST "${INSIGHTS_DASHBOARD_URL}/api/metrics/ingest" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "action": "ci",
+              "ai_actual_mins": 0,
+              "complexity_tier": "trivial",
+              "notes": "CI attribution run — ${{ github.sha }}"
+            }' \
+            --fail-with-body || true
+        continue-on-error: true
+
+      - name: Post attribution summary to PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const dirs = ['.insights/attribution/records', 'INSIGHTS/attribution/data'];
+            let files = [];
+            for (const d of dirs) {
+              if (!fs.existsSync(d)) continue;
+              for (const f of fs.readdirSync(d)) {
+                if (!f.startsWith('attribution_')) continue;
+                const p = path.join(d, f);
+                files.push({ p, m: fs.statSync(p).mtimeMs });
+              }
+            }
+            if (!files.length) { console.log('No attribution data.'); return; }
+            files.sort((a, b) => b.m - a.m);
+            const data = JSON.parse(fs.readFileSync(files[0].p, 'utf8'));
+            const s = data.summary || {};
+            const aiPct = s.overall_ai_pct || 0;
+            const emoji = aiPct >= 60 ? '🤖' : aiPct >= 30 ? '🔀' : '✍️';
+            const sch = data.attribution_schema_version || 'legacy / missing';
+            const body = [
+              `### ${emoji} INSIGHTS AI Attribution — \`${data.commit_sha}\``,
+              '',
+              `| Metric | Value |`,
+              `|--------|-------|`,
+              `| **Overall AI %** | ${aiPct.toFixed(1)}% |`,
+              `| AI Lines | ${(s.ai_lines || 0) + (s.hybrid_lines || 0)} |`,
+              `| Human Lines | ${s.human_lines || 0} |`,
+              `| Total Committed | ${s.total_lines_committed || 0} |`,
+              `| Files | ${s.total_files || 0} |`,
+              `| Mode | \`${data.analysis_mode}\` |`,
+              `| **Schema** | \`${sch}\` |`,
+            ].join('\n');
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
